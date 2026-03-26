@@ -1,5 +1,6 @@
 """
 Step 11: Test the fine-tuned model with sample Urdu sentences.
+Also generates base model outputs for A/B comparison.
 
 Usage:
     python 07_test_model.py
@@ -10,7 +11,8 @@ import torch
 import soundfile as sf
 from transformers import VitsModel, AutoTokenizer
 
-MODEL_PATH = "./output/urdu-mms-finetuned"
+FINETUNED_PATH = "./output/urdu-mms-finetuned"
+BASE_MODEL = "facebook/mms-tts-urd-script_arabic"
 OUTPUT_DIR = "./test_outputs"
 
 SAMPLE_SENTENCES = [
@@ -20,47 +22,41 @@ SAMPLE_SENTENCES = [
 ]
 
 
-def test_model():
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-
-    print("[Step 11.1] Loading fine-tuned model...")
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
-
-    try:
-        model = VitsModel.from_pretrained(MODEL_PATH).to(device)
-        tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
-    except Exception as e:
-        print(f"  Failed to load from {MODEL_PATH}: {e}")
-        print("  Trying last checkpoint...")
-        checkpoints = sorted(
-            [d for d in os.listdir(MODEL_PATH) if d.startswith("checkpoint-")],
-            key=lambda x: int(x.split("-")[1]),
-        )
-        if checkpoints:
-            ckpt_path = os.path.join(MODEL_PATH, checkpoints[-1])
-            model = VitsModel.from_pretrained(ckpt_path).to(device)
-            tokenizer = AutoTokenizer.from_pretrained(ckpt_path)
-        else:
-            raise
-
-    model.eval()
-    print(f"  Model loaded on {device}")
-
-    print("\n[Step 11.2] Generating speech...")
-    for i, text in enumerate(SAMPLE_SENTENCES):
-        print(f"\n  Sample {i + 1}: {text}")
+def generate(model, tokenizer, device, sentences, prefix):
+    for i, text in enumerate(sentences):
+        print(f"  Sample {i + 1}: {text}")
         inputs = tokenizer(text, return_tensors="pt").to(device)
-
         with torch.no_grad():
             output = model(**inputs)
-
         waveform = output.waveform.squeeze().cpu().numpy()
-        out_path = os.path.join(OUTPUT_DIR, f"test_output_{i + 1}.wav")
+        out_path = os.path.join(OUTPUT_DIR, f"{prefix}_{i + 1}.wav")
         sf.write(out_path, waveform, model.config.sampling_rate)
-        print(f"  Saved: {out_path} ({len(waveform) / model.config.sampling_rate:.1f}s)")
+        print(f"    -> {out_path} ({len(waveform) / model.config.sampling_rate:.1f}s)")
 
-    print(f"\n[Step 11] DONE. Outputs saved to {OUTPUT_DIR}/")
-    print("Play them with: afplay test_outputs/test_output_1.wav")
+
+def test_model():
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
+
+    # Base model
+    print("[Step 11.1] Loading BASE model...")
+    base_model = VitsModel.from_pretrained(BASE_MODEL).to(device).eval()
+    base_tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
+    print(f"  Loaded on {device}")
+    generate(base_model, base_tokenizer, device, SAMPLE_SENTENCES, "base")
+    del base_model
+    torch.mps.empty_cache() if device == "mps" else None
+
+    # Fine-tuned model
+    print("\n[Step 11.2] Loading FINE-TUNED model...")
+    ft_model = VitsModel.from_pretrained(FINETUNED_PATH).to(device).eval()
+    ft_tokenizer = AutoTokenizer.from_pretrained(FINETUNED_PATH)
+    print(f"  Loaded on {device}")
+    generate(ft_model, ft_tokenizer, device, SAMPLE_SENTENCES, "finetuned")
+
+    print(f"\n[Step 11] DONE. Compare outputs in {OUTPUT_DIR}/")
+    print("  Base:      afplay test_outputs/base_1.wav")
+    print("  Finetuned: afplay test_outputs/finetuned_1.wav")
 
 
 if __name__ == "__main__":
