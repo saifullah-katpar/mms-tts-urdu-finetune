@@ -1,0 +1,28 @@
+# Virtual environment
+venv/
+
+# Audio data (too large for git)
+raw_audio/
+urdu_dataset/
+test_run/
+
+# Model checkpoints and outputs
+urd-arabic-train/
+output/
+test_outputs/
+
+# Cloned training repo
+finetune-hf-vits/
+
+# Cache
+__pycache__/
+*.pyc
+.cache/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Whisper cache
+*.pt
