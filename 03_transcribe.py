@@ -88,7 +88,13 @@ def quality_filter(df: pd.DataFrame, clip_dir: str) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    df = transcribe_clips(CLIP_DIR)
-    df = quality_filter(df, CLIP_DIR)
-    df.to_csv(METADATA_PATH, index=False)
-    print(f"\n[Steps 5-6] DONE. {len(df)} clips saved to {METADATA_PATH}")
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--clip-dir", default=CLIP_DIR)
+    parser.add_argument("--metadata", default=METADATA_PATH)
+    args = parser.parse_args()
+
+    df = transcribe_clips(args.clip_dir)
+    df = quality_filter(df, args.clip_dir)
+    df.to_csv(args.metadata, index=False)
+    print(f"\n[Steps 5-6] DONE. {len(df)} clips saved to {args.metadata}")

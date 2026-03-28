@@ -11,8 +11,12 @@ import torch
 import soundfile as sf
 from transformers import VitsModel, AutoTokenizer
 
-FINETUNED_PATH = "./output/urdu-mms-finetuned"
 BASE_MODEL = "facebook/mms-tts-urd-script_arabic"
+FINETUNED_MODELS = {
+    "vid1_30ep": "./output/urdu-mms-finetuned-v2",
+    "vid2_5ep": "./output/v2-finetuned-5ep",
+    "vid2_30ep": "./output/v2-finetuned-30ep",
+}
 OUTPUT_DIR = "./test_outputs"
 
 SAMPLE_SENTENCES = [
@@ -39,7 +43,8 @@ def test_model():
     device = "mps" if torch.backends.mps.is_available() else "cpu"
 
     # Base model
-    print("[Step 11.1] Loading BASE model...")
+    print("=" * 50)
+    print("[1] Loading BASE model...")
     base_model = VitsModel.from_pretrained(BASE_MODEL).to(device).eval()
     base_tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
     print(f"  Loaded on {device}")
@@ -47,16 +52,25 @@ def test_model():
     del base_model
     torch.mps.empty_cache() if device == "mps" else None
 
-    # Fine-tuned model
-    print("\n[Step 11.2] Loading FINE-TUNED model...")
-    ft_model = VitsModel.from_pretrained(FINETUNED_PATH).to(device).eval()
-    ft_tokenizer = AutoTokenizer.from_pretrained(FINETUNED_PATH)
-    print(f"  Loaded on {device}")
-    generate(ft_model, ft_tokenizer, device, SAMPLE_SENTENCES, "finetuned")
+    # Fine-tuned models
+    for idx, (name, path) in enumerate(FINETUNED_MODELS.items(), 2):
+        print(f"\n{'=' * 50}")
+        print(f"[{idx}] Loading FINE-TUNED model: {name} ({path})")
+        if not os.path.exists(path):
+            print(f"  SKIPPED - path not found")
+            continue
+        ft_model = VitsModel.from_pretrained(path).to(device).eval()
+        ft_tokenizer = AutoTokenizer.from_pretrained(path)
+        print(f"  Loaded on {device}")
+        generate(ft_model, ft_tokenizer, device, SAMPLE_SENTENCES, name)
+        del ft_model
+        torch.mps.empty_cache() if device == "mps" else None
 
-    print(f"\n[Step 11] DONE. Compare outputs in {OUTPUT_DIR}/")
-    print("  Base:      afplay test_outputs/base_1.wav")
-    print("  Finetuned: afplay test_outputs/finetuned_1.wav")
+    print(f"\n{'=' * 50}")
+    print(f"DONE. Compare outputs in {OUTPUT_DIR}/")
+    print(f"  Base:           afplay test_outputs/base_1.wav")
+    for name in FINETUNED_MODELS:
+        print(f"  {name:14s}  afplay test_outputs/{name}_1.wav")
 
 
 if __name__ == "__main__":

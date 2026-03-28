@@ -105,9 +105,12 @@ def filter_clips(clip_paths: list) -> list:
 
 
 if __name__ == "__main__":
-    input_path = "raw_audio/podcast_22k_mono.wav"
-    output_dir = "urdu_dataset/train"
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", default="raw_audio/podcast_22k_mono.wav")
+    parser.add_argument("--output", default="urdu_dataset/train")
+    args = parser.parse_args()
 
-    clips = run_vad_segmentation(input_path, output_dir)
+    clips = run_vad_segmentation(args.input, args.output)
     kept = filter_clips(clips)
     print(f"\n[Steps 3-4] DONE. {len(kept)} clean clips.")

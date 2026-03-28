@@ -36,4 +36,9 @@ def verify():
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data-dir", default=DATASET_DIR)
+    args = parser.parse_args()
+    DATASET_DIR = args.data_dir
     verify()
